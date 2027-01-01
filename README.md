@@ -1,65 +1,38 @@
-# Declarative Azure Windows VM Provisioning via ARM Templates
+# Deploying a Windows Server Virtual Machine in Azure
 
-![Azure](https://img.shields.io/badge/azure-%230072C6.svg?style=for-the-badge&logo=microsoftazure&logoColor=white)
-![ARM](https://img.shields.io/badge/IaC-ARM%20Templates-blue?style=for-the-badge&logo=azuredevops&logoColor=white)
-![Verification](https://img.shields.io/badge/Deployment-Verified-success?style=for-the-badge)
+## Objective
 
-## 1. Business Problem & Architecture Overview
+Deploy a Windows Server 2019 Datacenter virtual machine in East US and verify it is running with its network interface, virtual network, and public IP address. The repository also includes an ARM template, `templates/azuredeploy.json`, defining a network security group, public IP address, virtual network, network interface, and virtual machine.
 
-Ad-hoc, CLI-driven virtual machine provisioning without codified boundaries frequently leads to configuration drift, unmanaged resource lifecycles, and security exposure (e.g., blanket `0.0.0.0/0` access on port 3389).
+## Resources Created
 
-This project demonstrates the transition from procedural Azure CLI deployment to declarative Infrastructure-as-Code (IaC) using **Azure Resource Manager (ARM)** templates.
+- Windows Server 2019 Datacenter virtual machine `MyVm` in East US, Standard B1s
+- Virtual network `MyVmVNET` with subnet `MyVmSubnet`
+- Network interface `MyVmVMNic` with private IP address `10.0.0.4`
+- Public IP address `20.25.39.109`
+- ARM template `templates/azuredeploy.json`
 
-[Internet]
-│
-▼
-[Network Security Group (Port 3389 Restricted)]
-│
-[Public IP] ───► [Network Interface] ───► [Windows Server 2019 VM]
-│
-[VNet / Subnet]
+## Implementation
 
+### 1. Create the virtual machine
 
-### Resource Inventory
-| Resource Type | Resource Name | Purpose | Configuration Detail |
-| :--- | :--- | :--- | :--- |
-| `Microsoft.Compute/virtualMachines` | `myvm-vm` | Compute Workload | Windows Server 2019 Datacenter Gen2 (`Standard_B1s`) |
-| `Microsoft.Network/virtualNetworks` | `myvm-vnet` | Network Isolation | CIDR `10.0.0.0/16`, Subnet `10.0.0.0/24` |
-| `Microsoft.Network/networkSecurityGroups` | `myvm-nsg` | Perimeter Defense | Inbound TCP 3389 restricted to authorized IP |
-| `Microsoft.Network/publicIPAddresses` | `myvm-pip` | Inbound Management | Static allocation, Standard SKU |
+Created `MyVm` with Azure CLI using the Windows Server 2019 Datacenter image and Standard B1s size, with the administrator credentials supplied as variables.
 
----
+![Create Windows virtual machine](images/01-create-windows-virtual-machine.png)
 
-## 2. Codified Infrastructure (ARM JSON)
+### 2. Review the virtual machine
 
-The template enforces clean resource lifecycle governance using `deleteOption: "Delete"` on both the OS disk and the NIC, ensuring unattached resources do not linger after VM deletion:
+Opened `MyVm` in the Azure Portal and confirmed the Running status, Windows Server 2019 Datacenter operating system, Standard B1s size, private IP address `10.0.0.4`, and public IP address `20.25.39.109` on `MyVmVNET/MyVmSubnet`.
 
-```json
-"osDisk": {
-  "createOption": "FromImage",
-  "managedDisk": {
-    "storageAccountType": "Premium_LRS"
-  },
-  "deleteOption": "Delete"
-}
-Deployment Command
-Bash
-az deployment group create \
-  --resource-group rg-core-compute-prod-01 \
-  --template-file templates/azuredeploy.json \
-  --parameters adminUsername="demouser" \
-               adminPassword="<SecurePassword>" \
-               allowedRdpSourceIp="<Your-Client-IP>/32"
-3. Implementation & Verification Proof
-Verification 1: CLI Provisioning Execution
-Initial deployment executed via Azure CLI passing secure environment variables:
+![Windows virtual machine overview](images/02-windows-virtual-machine-overview.png)
 
-Verification 2: Running State & Attached Interfaces
-Azure Portal confirms running state, network bindings, and private IP assignment:
+## Validation
 
-4. Key Engineering Takeaways & Real-World Framing
-Preventing Orphan Resource Waste: In standard deployments, deleting a VM leaves the managed OS disk and NIC intact, incurring unnecessary cost. Setting deleteOption: "Delete" guarantees clean resource de-allocation.
+The Azure Portal showed `MyVm` in a Running state in East US, with the agent ready and its network interface bound to the public and private IP addresses.
 
-Perimeter Ingress Hardening: Default Azure CLI commands generate open NSG rules (* source). Using an explicit source CIDR parameter on NSG rule priority 1000 ensures least-privilege administrative access.
+## Key Learnings
 
-Idempotency: Transitioning from procedural CLI scripts to declarative ARM JSON guarantees repeatable deployments without state collisions or configuration drift.
+- Creating a Windows Server virtual machine with Azure CLI
+- Virtual machine sizing and image selection
+- Network interface, subnet, and public IP address configuration
+- ARM template structure for network security group, public IP, virtual network, network interface, and virtual machine resources
